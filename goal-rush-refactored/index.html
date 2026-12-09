@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Гол-Раш: 30 Секунд</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- Главный контейнер игры -->
+  <div class="w-full max-w-[540px] flex flex-col gap-2">
+
+    <!-- Верхняя панель HUD -->
+    <header class="w-full bg-slate-900/90 border border-slate-700/70 rounded-2xl px-3 py-2.5 shadow-xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex flex-col items-center min-w-[54px]">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Время</span>
+          <span id="timerDisplay" class="text-xl sm:text-2xl font-black text-sky-400 tabular-nums leading-tight">30.0</span>
+        </div>
+        <div class="h-7 w-px bg-slate-700/70"></div>
+        <div class="flex flex-col items-center min-w-[44px]">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Голы</span>
+          <span id="goalsDisplay" class="text-xl sm:text-2xl font-black text-emerald-400 tabular-nums leading-tight">0</span>
+        </div>
+        <div class="flex flex-col items-center min-w-[44px]">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Серия</span>
+          <span id="streakDisplay" class="text-xl sm:text-2xl font-black text-amber-400 tabular-nums leading-tight">0</span>
+        </div>
+      </div>
+
+      <!-- Кнопки переключения режима, настроек и рестарта -->
+      <div class="flex items-center gap-1.5">
+        <button id="modeToggleBtn" type="button" title="Переключить игровой режим"
+          class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600/70 shadow-sm cursor-pointer">
+          ⏱️ 30 сек ▾
+        </button>
+        <button id="controlsBtn" type="button" title="Настройки управления"
+          class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 shadow-sm cursor-pointer">
+          ⚙️
+        </button>
+        <button id="restartQuickBtn" type="button" title="Начать заново"
+          class="btn-game px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 shadow-sm cursor-pointer">
+          ↻
+        </button>
+      </div>
+    </header>
+
+    <!-- Переключатель способа управления -->
+    <div class="w-full bg-slate-900/85 border border-slate-700/70 rounded-2xl p-1 shadow-md grid grid-cols-3 gap-1">
+      <button id="ctrlModeKeyboardBtn" type="button" data-ctrl-mode="keyboard"
+        class="btn-game py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer bg-slate-800 text-slate-300 hover:bg-slate-700">
+        ⌨️ Клавиатура
+      </button>
+      <button id="ctrlModeHybridBtn" type="button" data-ctrl-mode="hybrid"
+        class="btn-game py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer bg-slate-800 text-slate-300 hover:bg-slate-700">
+        🎯 Гибрид
+      </button>
+      <button id="ctrlModeCursorBtn" type="button" data-ctrl-mode="cursor"
+        class="btn-game py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer bg-slate-800 text-slate-300 hover:bg-slate-700">
+        🖱️ За мышкой
+      </button>
+    </div>
+
+    <!-- Игровое поле (Canvas) -->
+    <div class="pitch-shell" id="pitchShell">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Всплывающий баннер события (ГОЛ / СЕЙВ / ОТБОР / ШТАНГА / ВЫШЕ) -->
+      <div id="eventBanner" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 text-center w-[86%]">
+        <div id="eventBannerBox" class="bg-slate-950/90 border-2 border-emerald-400 rounded-2xl px-5 py-3.5 shadow-2xl backdrop-blur-sm">
+          <div id="eventTitle" class="text-2xl sm:text-3xl font-black tracking-tight text-emerald-400">ГОООЛ!</div>
+          <div id="eventSub" class="text-xs sm:text-sm font-semibold text-slate-200 mt-1">+4.0 сек ко времени</div>
+        </div>
+      </div>
+
+      <!-- Стартовый экран -->
+      <div id="startOverlay" class="absolute inset-0 z-30 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-4xl mb-2">⚽</div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">ГОЛ-РАШ</h1>
+        <p class="text-sm text-slate-300 mt-2 max-w-xs leading-relaxed">
+          Уходи от быстрых выпадов защитников, прокидывай мяч мимо их бутс и прошивай вратаря низом или в самую девятку!
+        </p>
+
+        <div class="mt-4 w-full max-w-xs bg-slate-900/90 border border-slate-700/80 rounded-2xl p-3.5 text-left text-xs text-slate-300 space-y-1.5">
+          <div><strong class="text-white">WASD / Стрелки</strong> — мелкий шаг на виражах + укрытие корпусом</div>
+          <div><strong class="text-sky-400 js-dash-key">SHIFT</strong> — короткий проброс мяча и рывок к нему</div>
+          <div><strong class="text-emerald-400">Коротко <span class="js-shoot-key">ПРОБЕЛ</span></strong> — хлёсткий удар низом по траве</div>
+          <div><strong class="text-amber-300">Дольше <span class="js-shoot-key">ПРОБЕЛ</span></strong> — пушка верхом под перекладину</div>
+        </div>
+
+        <div class="mt-5 w-full max-w-xs flex flex-col gap-2">
+          <button id="playRushBtn" type="button"
+            class="btn-game w-full py-3 rounded-xl font-black text-base bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 shadow-lg shadow-emerald-950/50 cursor-pointer">
+            ⏱️ ИГРАТЬ (30 СЕКУНД)
+          </button>
+          <button id="playCrowdBtn" type="button"
+            class="btn-game w-full py-2.5 rounded-xl font-extrabold text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/50 shadow-md cursor-pointer">
+            🕸️ ОКРУЖЕНИЕ: 3–4 ЗАЩ. (БЕЗ ВРЕМЕНИ)
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="playDuelBtn" type="button"
+              class="btn-game w-full py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/80 shadow-md cursor-pointer">
+              🛡️ ДУЭЛЬ (1 ЗАЩ.)
+            </button>
+            <button id="playPracticeBtn" type="button"
+              class="btn-game w-full py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 shadow-md cursor-pointer">
+              🧤 ВРАТАРЬ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Экран конца матча -->
+      <div id="gameOverOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-4xl mb-1">🏁</div>
+        <h2 class="text-3xl font-black text-white">ВРЕМЯ ВЫШЛО!</h2>
+        <p class="text-sm text-slate-400 mt-1">Отличная серия атак!</p>
+
+        <div class="mt-4 grid grid-cols-3 gap-2.5 w-full max-w-xs">
+          <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Голы</div>
+            <div id="finalGoals" class="text-2xl font-black text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Макс. серия</div>
+            <div id="finalBestStreak" class="text-2xl font-black text-amber-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Рекорд</div>
+            <div id="finalRecord" class="text-2xl font-black text-sky-400 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="mt-5 w-full max-w-xs flex flex-col gap-2">
+          <button id="retryBtn" type="button"
+            class="btn-game w-full py-3 rounded-xl font-black text-base bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 shadow-lg cursor-pointer">
+            ⚡ ИГРАТЬ СНОВА
+          </button>
+          <button id="overCrowdBtn" type="button"
+            class="btn-game w-full py-2.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 cursor-pointer">
+            🕸️ Тренировка: выход из окружения
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="overDuelBtn" type="button"
+              class="btn-game w-full py-2 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer">
+              🛡️ 1 защитник
+            </button>
+            <button id="overPracticeBtn" type="button"
+              class="btn-game w-full py-2 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600 cursor-pointer">
+              🧤 Вратарь
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Окно настройки клавиш и параметров -->
+      <div id="controlsOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-3xl mb-1">⚙️</div>
+        <h2 class="text-2xl font-black text-white">НАСТРОЙКИ</h2>
+        <p id="rebindHint" class="text-xs text-slate-400 mt-1">Нажми на кнопку действия, чтобы изменить клавишу или параметр</p>
+
+        <div class="mt-4 w-full max-w-xs bg-slate-900 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-sm font-bold text-slate-200">⚽ Удар</span>
+            <button id="bindShootBtn" type="button"
+              class="btn-game min-w-[126px] px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/50 cursor-pointer">
+              ПРОБЕЛ
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-sm font-bold text-slate-200">⚡ Проброс</span>
+            <button id="bindDashBtn" type="button"
+              class="btn-game min-w-[126px] px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-sky-400 border border-sky-500/50 cursor-pointer">
+              SHIFT
+            </button>
+          </div>
+          <div class="h-px bg-slate-800"></div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-sm font-bold text-slate-200">⏱️ Откат рывка</span>
+            <button id="toggleDashCdBtn" type="button"
+              class="btn-game min-w-[126px] px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/50 cursor-pointer">
+              ВКЛ (2.2с)
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5 w-full max-w-xs flex gap-2.5">
+          <button id="resetBindsBtn" type="button"
+            class="btn-game flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 cursor-pointer">
+            Сбросить
+          </button>
+          <button id="closeControlsBtn" type="button"
+            class="btn-game flex-1 py-2.5 rounded-xl font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
+            Готово
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Нижняя панель: подсказки на ПК + сенсорное управление на мобильных -->
+    <footer class="w-full bg-slate-900/90 border border-slate-700/70 rounded-2xl px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
+      <div id="controlHintBox" class="hidden sm:flex flex-col text-[11px] text-slate-300 leading-snug gap-0.5">
+        <span><strong class="text-white">WASD / Стрелки</strong> — контроль мяча и выход из окружения</span>
+        <span><strong class="text-sky-400 js-dash-key">SHIFT</strong> — короткий проброс мяча и рывок к нему</span>
+        <span><strong class="text-emerald-400">Зажать <span class="js-shoot-key">ПРОБЕЛ</span></strong> — сила и высота прямого удара</span>
+      </div>
+
+      <div class="hidden sm:flex flex-col items-end text-right">
+        <span id="scenarioBadge" class="text-xs font-bold text-amber-300">Атака по центру</span>
+        <span id="recordHint" class="text-[11px] text-slate-400">Рекорд: 0 голов</span>
+      </div>
+
+      <!-- Сенсорное управление -->
+      <div class="flex sm:hidden items-center justify-between w-full gap-3 py-1">
+        <div id="touchStickZone" class="relative w-24 h-24 rounded-full bg-slate-800/90 border-2 border-slate-600/80 flex items-center justify-center">
+          <div id="touchStickKnob" class="w-10 h-10 rounded-full bg-sky-400/90 shadow-lg border-2 border-white/70 pointer-events-none"></div>
+        </div>
+
+        <div class="flex flex-col items-end gap-2">
+          <button id="touchSprintBtn" type="button"
+            class="btn-game px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-sky-300 border border-sky-500/50">
+            ⚡ ПРОБРОС
+          </button>
+          <button id="touchShootBtn" type="button"
+            class="btn-game px-6 py-3.5 rounded-2xl text-sm font-black bg-gradient-to-b from-emerald-400 to-green-600 text-slate-950 shadow-lg">
+            ⚽ УДАР
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script defer src="js/core.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/ai.js"></script>
+  <script defer src="js/ball-physics.js"></script>
+  <script defer src="js/simulation.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/controls.js"></script>
+</body>
+</html>
